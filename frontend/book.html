@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Editor de Libro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' }</script>
+  <style>
+    body { background: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    .card { background: #1e293b; border: 1px solid #334155; }
+    .btn-primary { background: #7c3aed; color: white; }
+    .btn-primary:hover:not(:disabled) { background: #6d28d9; }
+    .btn-sm { padding: 0.375rem 0.875rem; font-size: 0.8125rem; border-radius: 0.5rem; font-weight: 500; transition: all 0.15s; }
+    .btn-outline { border: 1px solid #475569; color: #94a3b8; }
+    .btn-outline:hover { border-color: #7c3aed; color: #a78bfa; }
+    .input { background: #0f172a; border: 1px solid #475569; color: #e2e8f0; }
+    .input:focus { outline: none; border-color: #7c3aed; box-shadow: 0 0 0 2px rgba(124,58,237,0.15); }
+    .tab-btn { padding: 0.625rem 1.25rem; font-size: 0.875rem; font-weight: 500; border-bottom: 2px solid transparent; transition: all 0.15s; color: #64748b; }
+    .tab-btn.active { border-color: #7c3aed; color: #a78bfa; }
+    .tab-btn:hover:not(.active) { color: #e2e8f0; }
+    .chapter-card { background: #0f172a; border: 1px solid #1e293b; border-radius: 0.75rem; transition: border-color 0.15s; }
+    .chapter-card:hover { border-color: #334155; }
+    .chapter-card.expanded { border-color: #7c3aed; }
+    .status-pendiente { background: #1e293b; color: #64748b; }
+    .status-generado { background: #14532d; color: #4ade80; }
+    .status-revisado { background: #1e3a5f; color: #60a5fa; }
+    .spinner { border: 3px solid #334155; border-top-color: #7c3aed; border-radius: 50%; width: 20px; height: 20px; animation: spin 0.8s linear infinite; display: inline-block; vertical-align: middle; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    textarea { resize: vertical; }
+    .prose-editor { font-family: 'Georgia', serif; font-size: 1rem; line-height: 1.8; }
+  </style>
+</head>
+<body class="min-h-screen">
+
+<!-- HEADER -->
+<header class="border-b border-slate-700 px-6 py-3 flex items-center gap-4">
+  <a href="/" class="text-slate-400 hover:text-white transition-colors text-sm flex items-center gap-1">
+    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+    Biblioteca
+  </a>
+  <span class="text-slate-600">/</span>
+  <span id="header-title" class="text-white font-medium truncate max-w-xs">Cargando...</span>
+  <div class="ml-auto flex items-center gap-2 text-sm text-slate-400" id="header-stats"></div>
+</header>
+
+<!-- TABS -->
+<div class="border-b border-slate-700 px-6">
+  <div class="flex gap-0">
+    <button class="tab-btn active" onclick="switchTab('overview', this)">Información</button>
+    <button class="tab-btn" onclick="switchTab('characters', this)">Personajes</button>
+    <button class="tab-btn" onclick="switchTab('chapters', this)">Capítulos</button>
+    <button class="tab-btn" onclick="switchTab('export', this)">Exportar</button>
+  </div>
+</div>
+
+<main class="px-6 py-6 max-w-5xl mx-auto">
+
+  <!-- OVERVIEW TAB -->
+  <div id="tab-overview" class="space-y-5">
+    <div class="card rounded-xl p-5">
+      <h2 class="font-semibold text-white mb-4">Información del libro</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="md:col-span-2">
+          <label class="block text-xs text-slate-400 mb-1">Título</label>
+          <input id="ov-title" class="input w-full rounded-lg px-3 py-2 text-sm" placeholder="Título del libro" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Género</label>
+          <input id="ov-genre" class="input w-full rounded-lg px-3 py-2 text-sm" placeholder="Novela, Romance, Terror..." />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Idioma</label>
+          <select id="ov-language" class="input w-full rounded-lg px-3 py-2 text-sm">
+            <option value="Español">Español</option>
+            <option value="English">English</option>
+            <option value="Português">Português</option>
+            <option value="Français">Français</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Audiencia objetivo</label>
+          <input id="ov-audience" class="input w-full rounded-lg px-3 py-2 text-sm" placeholder="Adultos, Jóvenes..." />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs text-slate-400 mb-1">Descripción del libro</label>
+          <textarea id="ov-description" class="input w-full rounded-lg px-3 py-2 text-sm h-24" placeholder="De qué trata el libro..."></textarea>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs text-slate-400 mb-1">Resumen de la trama</label>
+          <textarea id="ov-plot" class="input w-full rounded-lg px-3 py-2 text-sm h-28" placeholder="La historia completa desde inicio hasta fin..."></textarea>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Mundo y ambientación</label>
+          <textarea id="ov-world" class="input w-full rounded-lg px-3 py-2 text-sm h-24" placeholder="Dónde y cuándo ocurre la historia..."></textarea>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Temas principales</label>
+          <textarea id="ov-themes" class="input w-full rounded-lg px-3 py-2 text-sm h-24" placeholder="Amor, traición, redención..."></textarea>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs text-slate-400 mb-1">Estilo de escritura para la IA</label>
+          <textarea id="ov-style" class="input w-full rounded-lg px-3 py-2 text-sm h-20" placeholder="Descripción detallada, pocos diálogos, narrador omnisciente, frases cortas..."></textarea>
+        </div>
+      </div>
+      <div class="flex gap-3 mt-5">
+        <button onclick="saveBook()" class="btn-primary btn-sm">Guardar cambios</button>
+        <span id="ov-saved" class="hidden text-green-400 text-sm self-center">✓ Guardado</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARACTERS TAB -->
+  <div id="tab-characters" class="hidden space-y-4">
+    <div class="flex justify-between items-center">
+      <h2 class="font-semibold text-white">Personajes</h2>
+      <button onclick="openCharModal()" class="btn-primary btn-sm">+ Añadir personaje</button>
+    </div>
+    <div id="characters-list" class="space-y-3"></div>
+    <div id="chars-empty" class="hidden text-center py-10 text-slate-400 text-sm">Sin personajes. Añade protagonistas, antagonistas y personajes secundarios.</div>
+  </div>
+
+  <!-- CHAPTERS TAB -->
+  <div id="tab-chapters" class="hidden space-y-4">
+    <div class="flex justify-between items-center">
+      <h2 class="font-semibold text-white">Capítulos</h2>
+      <button onclick="addChapter()" class="btn-primary btn-sm">+ Añadir capítulo</button>
+    </div>
+    <div id="chapters-list" class="space-y-3"></div>
+    <div id="chapters-empty" class="hidden text-center py-10 text-slate-400 text-sm">Sin capítulos. Añade capítulos o usa IA para generar la estructura completa.</div>
+  </div>
+
+  <!-- EXPORT TAB -->
+  <div id="tab-export" class="hidden space-y-5">
+    <div class="card rounded-xl p-5">
+      <h2 class="font-semibold text-white mb-4">Estadísticas</h2>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="export-stats">
+        <div class="text-center"><div id="es-chapters" class="text-3xl font-bold text-violet-400">—</div><div class="text-xs text-slate-400 mt-1">Capítulos</div></div>
+        <div class="text-center"><div id="es-gen" class="text-3xl font-bold text-green-400">—</div><div class="text-xs text-slate-400 mt-1">Generados</div></div>
+        <div class="text-center"><div id="es-words" class="text-3xl font-bold text-blue-400">—</div><div class="text-xs text-slate-400 mt-1">Palabras</div></div>
+        <div class="text-center"><div id="es-pages" class="text-3xl font-bold text-orange-400">—</div><div class="text-xs text-slate-400 mt-1">Páginas est.</div></div>
+      </div>
+    </div>
+    <div class="card rounded-xl p-5">
+      <h2 class="font-semibold text-white mb-2">Exportar libro</h2>
+      <p class="text-slate-400 text-sm mb-4">Solo se exportan capítulos con contenido generado.</p>
+      <div class="flex flex-wrap gap-3">
+        <button onclick="exportBook('docx')" class="btn-primary btn-sm flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Descargar DOCX
+        </button>
+        <button onclick="exportBook('pdf')" class="btn-primary btn-sm flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0013 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+          Descargar PDF
+        </button>
+        <button onclick="exportBook('txt')" class="btn-outline btn-sm flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6M5 8h14M5 4h14"/></svg>
+          Descargar TXT
+        </button>
+      </div>
+      <div id="export-msg" class="hidden mt-3 text-sm"></div>
+    </div>
+    <div class="card rounded-xl p-5">
+      <h2 class="font-semibold text-white mb-2">Plataformas de publicación</h2>
+      <p class="text-slate-400 text-sm mb-3">Formatos aceptados por las principales plataformas:</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-slate-300">
+        <div class="flex items-center gap-2"><span class="w-2 h-2 bg-orange-400 rounded-full"></span><strong>Amazon KDP</strong> — DOCX o PDF</div>
+        <div class="flex items-center gap-2"><span class="w-2 h-2 bg-blue-400 rounded-full"></span><strong>Smashwords</strong> — DOCX</div>
+        <div class="flex items-center gap-2"><span class="w-2 h-2 bg-green-400 rounded-full"></span><strong>Draft2Digital</strong> — DOCX o PDF</div>
+        <div class="flex items-center gap-2"><span class="w-2 h-2 bg-purple-400 rounded-full"></span><strong>Lulu</strong> — PDF o DOCX</div>
+        <div class="flex items-center gap-2"><span class="w-2 h-2 bg-pink-400 rounded-full"></span><strong>Apple Books</strong> — PDF</div>
+        <div class="flex items-center gap-2"><span class="w-2 h-2 bg-yellow-400 rounded-full"></span><strong>Google Play Books</strong> — PDF</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- CHARACTER MODAL -->
+<div id="char-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+  <div class="card rounded-xl w-full max-w-lg">
+    <div class="flex items-center justify-between p-5 border-b border-slate-700">
+      <h3 id="char-modal-title" class="font-semibold text-white">Añadir personaje</h3>
+      <button onclick="closeCharModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+    </div>
+    <div class="p-5 space-y-3">
+      <input type="hidden" id="char-id" />
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Nombre *</label>
+          <input id="char-name" class="input w-full rounded-lg px-3 py-2 text-sm" placeholder="Nombre del personaje" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Rol</label>
+          <select id="char-role" class="input w-full rounded-lg px-3 py-2 text-sm">
+            <option value="protagonista">Protagonista</option>
+            <option value="antagonista">Antagonista</option>
+            <option value="secundario">Secundario</option>
+            <option value="otro">Otro</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Descripción física</label>
+        <textarea id="char-desc" class="input w-full rounded-lg px-3 py-2 text-sm h-20" placeholder="Aspecto físico, edad, rasgos..."></textarea>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Personalidad</label>
+        <textarea id="char-personality" class="input w-full rounded-lg px-3 py-2 text-sm h-20" placeholder="Cómo piensa, actúa, sus valores..."></textarea>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Historia de fondo</label>
+        <textarea id="char-backstory" class="input w-full rounded-lg px-3 py-2 text-sm h-20" placeholder="Su pasado, motivaciones, secretos..."></textarea>
+      </div>
+      <div id="char-error" class="hidden text-red-400 text-sm"></div>
+    </div>
+    <div class="flex gap-3 p-5 pt-0">
+      <button onclick="saveCharacter()" class="btn-primary btn-sm">Guardar</button>
+      <button onclick="closeCharModal()" class="text-slate-400 hover:text-white text-sm px-3 py-1.5">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+const bookId = parseInt(location.pathname.split('/').pop());
+let bookData = null;
+let expandedChapter = null;
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+
+async function init() {
+  await Promise.all([loadBook(), loadStats()]);
+  loadCharacters();
+  loadChapters();
+}
+
+async function loadBook() {
+  const res = await fetch(`${API}/api/books/${bookId}`);
+  bookData = await res.json();
+  document.title = bookData.title + ' — Book Writer Agent';
+  document.getElementById('header-title').textContent = bookData.title;
+  document.getElementById('ov-title').value = bookData.title || '';
+  document.getElementById('ov-genre').value = bookData.genre || '';
+  document.getElementById('ov-language').value = bookData.language || 'Español';
+  document.getElementById('ov-audience').value = bookData.target_audience || '';
+  document.getElementById('ov-description').value = bookData.description || '';
+  document.getElementById('ov-plot').value = bookData.plot_summary || '';
+  document.getElementById('ov-world').value = bookData.world_building || '';
+  document.getElementById('ov-themes').value = bookData.themes || '';
+  document.getElementById('ov-style').value = bookData.style || '';
+}
+
+async function loadStats() {
+  const res = await fetch(`${API}/api/books/${bookId}/stats`);
+  const s = await res.json();
+  document.getElementById('header-stats').textContent = `${s.total_words?.toLocaleString() || 0} palabras · ${s.generated_chapters || 0}/${s.total_chapters || 0} caps`;
+  document.getElementById('es-chapters').textContent = s.total_chapters || 0;
+  document.getElementById('es-gen').textContent = s.generated_chapters || 0;
+  document.getElementById('es-words').textContent = (s.total_words || 0).toLocaleString();
+  document.getElementById('es-pages').textContent = s.estimated_pages || 0;
+}
+
+// ── BOOK SAVE ─────────────────────────────────────────────────────────────────
+
+async function saveBook() {
+  const body = {
+    title: document.getElementById('ov-title').value.trim(),
+    genre: document.getElementById('ov-genre').value.trim(),
+    language: document.getElementById('ov-language').value,
+    target_audience: document.getElementById('ov-audience').value.trim(),
+    description: document.getElementById('ov-description').value.trim(),
+    plot_summary: document.getElementById('ov-plot').value.trim(),
+    world_building: document.getElementById('ov-world').value.trim(),
+    themes: document.getElementById('ov-themes').value.trim(),
+    style: document.getElementById('ov-style').value.trim(),
+  };
+  await fetch(`${API}/api/books/${bookId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  document.getElementById('header-title').textContent = body.title;
+  const saved = document.getElementById('ov-saved');
+  saved.classList.remove('hidden');
+  setTimeout(() => saved.classList.add('hidden'), 2500);
+}
+
+// ── TABS ──────────────────────────────────────────────────────────────────────
+
+function switchTab(name, btn) {
+  ['overview','characters','chapters','export'].forEach(t => {
+    document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== name);
+  });
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  if (name === 'export') loadStats();
+}
+
+// ── CHARACTERS ────────────────────────────────────────────────────────────────
+
+async function loadCharacters() {
+  const res = await fetch(`${API}/api/books/${bookId}/characters`);
+  const chars = await res.json();
+  const list = document.getElementById('characters-list');
+  const empty = document.getElementById('chars-empty');
+
+  if (!chars.length) { list.innerHTML = ''; empty.classList.remove('hidden'); return; }
+  empty.classList.add('hidden');
+
+  const roleColors = { protagonista: 'bg-violet-900/50 text-violet-300', antagonista: 'bg-red-900/50 text-red-300', secundario: 'bg-slate-700 text-slate-300', otro: 'bg-slate-700 text-slate-300' };
+
+  list.innerHTML = chars.map(c => `
+    <div class="card rounded-xl p-4 flex gap-4">
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="font-medium text-white">${esc(c.name)}</span>
+          <span class="text-xs px-2 py-0.5 rounded-full ${roleColors[c.role] || roleColors.otro}">${c.role}</span>
+        </div>
+        ${c.description ? `<p class="text-slate-400 text-sm">${esc(c.description)}</p>` : ''}
+        ${c.personality ? `<p class="text-slate-500 text-xs mt-1">Personalidad: ${esc(c.personality.substring(0,100))}${c.personality.length > 100 ? '...' : ''}</p>` : ''}
+      </div>
+      <div class="flex gap-1 flex-shrink-0">
+        <button onclick="openCharModal(${JSON.stringify(c).replace(/"/g, '&quot;')})" class="btn-outline btn-sm text-xs">Editar</button>
+        <button onclick="deleteChar(${c.id})" class="text-slate-600 hover:text-red-400 p-1.5 rounded transition-colors">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function openCharModal(char) {
+  document.getElementById('char-modal').classList.remove('hidden');
+  document.getElementById('char-error').classList.add('hidden');
+  if (char && typeof char === 'object') {
+    document.getElementById('char-modal-title').textContent = 'Editar personaje';
+    document.getElementById('char-id').value = char.id;
+    document.getElementById('char-name').value = char.name || '';
+    document.getElementById('char-role').value = char.role || 'secundario';
+    document.getElementById('char-desc').value = char.description || '';
+    document.getElementById('char-personality').value = char.personality || '';
+    document.getElementById('char-backstory').value = char.backstory || '';
+  } else {
+    document.getElementById('char-modal-title').textContent = 'Añadir personaje';
+    document.getElementById('char-id').value = '';
+    ['char-name','char-desc','char-personality','char-backstory'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('char-role').value = 'secundario';
+  }
+}
+
+function closeCharModal() {
+  document.getElementById('char-modal').classList.add('hidden');
+}
+
+async function saveCharacter() {
+  const name = document.getElementById('char-name').value.trim();
+  if (!name) { document.getElementById('char-error').textContent = 'El nombre es obligatorio'; document.getElementById('char-error').classList.remove('hidden'); return; }
+
+  const body = {
+    name,
+    role: document.getElementById('char-role').value,
+    description: document.getElementById('char-desc').value.trim(),
+    personality: document.getElementById('char-personality').value.trim(),
+    backstory: document.getElementById('char-backstory').value.trim(),
+  };
+
+  const id = document.getElementById('char-id').value;
+  const url = id ? `${API}/api/characters/${id}` : `${API}/api/books/${bookId}/characters`;
+  const method = id ? 'PUT' : 'POST';
+
+  await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  closeCharModal();
+  loadCharacters();
+}
+
+async function deleteChar(id) {
+  if (!confirm('¿Eliminar personaje?')) return;
+  await fetch(`${API}/api/characters/${id}`, { method: 'DELETE' });
+  loadCharacters();
+}
+
+// ── CHAPTERS ──────────────────────────────────────────────────────────────────
+
+async function loadChapters() {
+  const res = await fetch(`${API}/api/books/${bookId}/chapters`);
+  const chapters = await res.json();
+  const list = document.getElementById('chapters-list');
+  const empty = document.getElementById('chapters-empty');
+
+  if (!chapters.length) { list.innerHTML = ''; empty.classList.remove('hidden'); return; }
+  empty.classList.add('hidden');
+
+  list.innerHTML = chapters.map(ch => renderChapterCard(ch)).join('');
+}
+
+function renderChapterCard(ch) {
+  const isExpanded = expandedChapter === ch.id;
+  const statusClass = { pendiente: 'status-pendiente', generado: 'status-generado', revisado: 'status-revisado' }[ch.status] || 'status-pendiente';
+
+  return `
+  <div id="ch-card-${ch.id}" class="chapter-card p-4 ${isExpanded ? 'expanded' : ''}">
+    <div class="flex items-center gap-3 cursor-pointer" onclick="toggleChapter(${ch.id})">
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="text-slate-500 text-sm font-mono">Cap. ${ch.number}</span>
+          <span class="font-medium text-white truncate">${ch.title ? esc(ch.title) : '<span class="text-slate-500 italic">Sin título</span>'}</span>
+          <span class="text-xs px-2 py-0.5 rounded-full ${statusClass}">${ch.status}</span>
+          ${ch.word_count ? `<span class="text-xs text-slate-500">${ch.word_count.toLocaleString()} palabras</span>` : ''}
+        </div>
+        ${ch.premise && !isExpanded ? `<p class="text-slate-500 text-xs mt-0.5 truncate">${esc(ch.premise)}</p>` : ''}
+      </div>
+      <svg class="w-4 h-4 text-slate-500 flex-shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+      </svg>
+    </div>
+
+    ${isExpanded ? `
+    <div class="mt-4 space-y-3 border-t border-slate-700 pt-4">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Número</label>
+          <input id="ch-num-${ch.id}" class="input w-full rounded-lg px-3 py-2 text-sm" type="number" value="${ch.number}" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Título del capítulo</label>
+          <input id="ch-title-${ch.id}" class="input w-full rounded-lg px-3 py-2 text-sm" value="${esc(ch.title)}" placeholder="Título..." />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Premisa (qué debe ocurrir)</label>
+        <textarea id="ch-premise-${ch.id}" class="input w-full rounded-lg px-3 py-2 text-sm h-24" placeholder="Describe detalladamente qué eventos, conflictos y resoluciones deben ocurrir en este capítulo...">${esc(ch.premise)}</textarea>
+      </div>
+
+      <!-- GENERATE CONTROLS -->
+      <div class="card rounded-lg p-3 space-y-2">
+        <div class="flex items-center gap-3">
+          <label class="text-xs text-slate-400">Palabras objetivo:</label>
+          <select id="ch-words-${ch.id}" class="input rounded px-2 py-1 text-sm">
+            <option value="1000">~1,000</option>
+            <option value="2000" selected>~2,000</option>
+            <option value="3000">~3,000</option>
+            <option value="4000">~4,000</option>
+            <option value="5000">~5,000</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Instrucciones adicionales (opcional)</label>
+          <input id="ch-extra-${ch.id}" class="input w-full rounded-lg px-3 py-2 text-sm" placeholder="Ej: Termina con cliffhanger, incluye más diálogo..." />
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="saveChapterMeta(${ch.id})" class="btn-outline btn-sm">Guardar premisa</button>
+          <button id="gen-btn-${ch.id}" onclick="generateChapter(${ch.id})" class="btn-primary btn-sm flex items-center gap-2">
+            <span>✨ Generar capítulo</span>
+          </button>
+          <button onclick="deleteChapter(${ch.id})" class="text-slate-500 hover:text-red-400 text-xs px-2 py-1 transition-colors">Eliminar</button>
+        </div>
+        <div id="gen-status-${ch.id}" class="hidden text-sm text-violet-300 flex items-center gap-2">
+          <div class="spinner"></div>
+          <span>Generando con Claude... (20-60 seg según longitud)</span>
+        </div>
+        <div id="gen-error-${ch.id}" class="hidden text-red-400 text-sm"></div>
+      </div>
+
+      ${ch.content ? `
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <label class="text-xs text-slate-400">Contenido</label>
+          <button onclick="saveContent(${ch.id})" class="text-xs text-violet-400 hover:text-violet-300 transition-colors">Guardar edición</button>
+        </div>
+        <textarea id="ch-content-${ch.id}" class="input w-full rounded-lg px-3 py-2 text-sm prose-editor h-96">${esc(ch.content)}</textarea>
+      </div>
+      ${ch.summary ? `
+      <div>
+        <label class="text-xs text-slate-400 block mb-1">Resumen (para contexto de IA)</label>
+        <p class="text-slate-500 text-xs bg-slate-900 rounded-lg p-3">${esc(ch.summary)}</p>
+      </div>` : ''}
+      ` : ''}
+    </div>
+    ` : ''}
+  </div>`;
+}
+
+function toggleChapter(id) {
+  expandedChapter = expandedChapter === id ? null : id;
+  loadChapters();
+}
+
+async function saveChapterMeta(id) {
+  const body = {
+    number: parseInt(document.getElementById(`ch-num-${id}`).value),
+    title: document.getElementById(`ch-title-${id}`).value.trim(),
+    premise: document.getElementById(`ch-premise-${id}`).value.trim(),
+  };
+  await fetch(`${API}/api/chapters/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  loadChapters();
+}
+
+async function saveContent(id) {
+  const content = document.getElementById(`ch-content-${id}`).value;
+  await fetch(`${API}/api/chapters/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content, status: 'revisado' })
+  });
+  loadChapters();
+  loadStats();
+}
+
+async function generateChapter(id) {
+  const btn = document.getElementById(`gen-btn-${id}`);
+  const status = document.getElementById(`gen-status-${id}`);
+  const errEl = document.getElementById(`gen-error-${id}`);
+
+  btn.disabled = true;
+  status.classList.remove('hidden');
+  errEl.classList.add('hidden');
+
+  // Save current meta first
+  await saveChapterMeta(id);
+
+  const body = {
+    word_target: parseInt(document.getElementById(`ch-words-${id}`).value) || 2000,
+    instructions: document.getElementById(`ch-extra-${id}`)?.value?.trim() || '',
+  };
+
+  try {
+    const res = await fetch(`${API}/api/chapters/${id}/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) { errEl.textContent = data.detail || 'Error generando'; errEl.classList.remove('hidden'); return; }
+    loadChapters();
+    loadStats();
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    status.classList.add('hidden');
+  }
+}
+
+async function addChapter() {
+  const res = await fetch(`${API}/api/books/${bookId}/chapters`);
+  const existing = await res.json();
+  const nextNum = existing.length ? Math.max(...existing.map(c => c.number)) + 1 : 1;
+
+  await fetch(`${API}/api/books/${bookId}/chapters`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ number: nextNum, title: `Capítulo ${nextNum}`, premise: '' })
+  });
+  loadChapters();
+}
+
+async function deleteChapter(id) {
+  if (!confirm('¿Eliminar este capítulo y su contenido?')) return;
+  await fetch(`${API}/api/chapters/${id}`, { method: 'DELETE' });
+  expandedChapter = null;
+  loadChapters();
+  loadStats();
+}
+
+// ── EXPORT ────────────────────────────────────────────────────────────────────
+
+async function exportBook(fmt) {
+  const msg = document.getElementById('export-msg');
+  msg.textContent = 'Generando archivo...';
+  msg.className = 'mt-3 text-sm text-violet-300';
+  msg.classList.remove('hidden');
+
+  try {
+    const res = await fetch(`${API}/api/books/${bookId}/export/${fmt}`);
+    if (!res.ok) {
+      const err = await res.json();
+      msg.textContent = err.detail || 'Error exportando';
+      msg.className = 'mt-3 text-sm text-red-400';
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = res.headers.get('content-disposition')?.split('filename=')[1] || `libro.${fmt}`;
+    a.click();
+    URL.revokeObjectURL(url);
+    msg.textContent = '✓ Descarga iniciada';
+    msg.className = 'mt-3 text-sm text-green-400';
+  } catch (e) {
+    msg.textContent = e.message;
+    msg.className = 'mt-3 text-sm text-red-400';
+  }
+}
+
+// ── UTILS ─────────────────────────────────────────────────────────────────────
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+init();
+</script>
+</body>
+</html>
